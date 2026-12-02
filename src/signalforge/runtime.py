@@ -31,12 +31,47 @@ def atomic_json(path, value):
 
 
 def atomic_bytes(path, payload):
+    with _atomic_writer(path) as output:
+        output.write(payload)
+
+
+def adopt_checkpoint(source, destination):
+    """Complete a retry checkpoint pair without replacing existing child progress."""
+    source_receipt = source.with_suffix('.receipt.json')
+    receipt = destination.with_suffix('.receipt.json')
+    if (destination.exists() and receipt.exists()) or not (source.exists() and source_receipt.exists()):
+        return
+    payload = source_receipt.read_bytes()
+    expected = json.loads(payload)['sha256']
+    if receipt.exists() and receipt.read_bytes() != payload:
+        raise RuntimeError('BLOCKED_RECOVERY: conflicting destination checkpoint receipt')
+    if destination.exists():
+        if file_hash(destination) != expected:
+            raise RuntimeError('BLOCKED_RECOVERY: conflicting destination checkpoint')
+    else:
+        copy_verified_checkpoint(source, destination, expected)
+    if not receipt.exists():
+        atomic_bytes(receipt, payload)
+
+
+def copy_verified_checkpoint(source, destination, expected):
+    digest = hashlib.sha256()
+    with _atomic_writer(destination) as output, Path(source).open('rb') as input_file:
+        for chunk in iter(lambda: input_file.read(1024 * 1024), b''):
+            digest.update(chunk)
+            output.write(chunk)
+        if digest.hexdigest() != expected:
+            raise RuntimeError('BLOCKED_RECOVERY: retry parent checkpoint corrupt')
+
+
+@contextmanager
+def _atomic_writer(path):
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     fd, name = tempfile.mkstemp(prefix=path.name + '.', suffix='.partial', dir=path.parent)
     try:
         with os.fdopen(fd, 'wb') as f:
-            f.write(payload)
+            yield f
             f.flush()
             os.fsync(f.fileno())
         # Windows readers on /mnt/c may briefly deny delete sharing. Retry
