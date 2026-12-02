@@ -250,16 +250,10 @@ def run_auxiliary(repo,runtime,scope='all',cache_only=False):
                 from .runtime import ensure_gpu_owner
                 ensure_gpu_owner()
             if identity!=original_identity:
-                from .runtime import atomic_bytes
+                from .runtime import adopt_checkpoint
                 original=runtime/'checkpoints/auxiliary'/(original_identity+'.pt')
                 destination=runtime/'checkpoints/auxiliary'/(identity+'.pt')
-                receipt=original.with_suffix('.receipt.json')
-                if original.exists() and receipt.exists() and not destination.exists():
-                    from .runtime import file_hash
-                    if file_hash(original)!=json.loads(receipt.read_text())['sha256']:
-                        raise RuntimeError('BLOCKED_RECOVERY: retry parent checkpoint corrupt')
-                    atomic_bytes(destination,original.read_bytes())
-                    atomic_bytes(destination.with_suffix('.receipt.json'),receipt.read_bytes())
+                adopt_checkpoint(original, destination)
             metric=fit_artifact(repo,runtime,budget,family,trial,seed,fold['inner'],fold['valid'],fold['inner_arrays'],identity,code,data_id,raw_sequences=x)
             trials.finish(identity,'SUCCEEDED',metric['pinball']);return metric
         except Exception as exc:
