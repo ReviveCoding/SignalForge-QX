@@ -121,8 +121,14 @@ def calibration_and_slices(panel,thresholds):
 def paired_and_materiality(panel):
     attribution=[];ranks=[];pairs=[];material=[];exposures=[]
     for track,full in panel.groupby('track'):
+        keys = ['decision_time', 'asset', 'seed']
+        ordered = {model: full.loc[full.model.eq(model)].sort_values(keys) for model in MODELS}
+        indices = {model: pd.MultiIndex.from_frame(rows[keys]) for model, rows in ordered.items()}
         for a,b in itertools.combinations(MODELS,2):
-            x=full[full.model.eq(a)].sort_values(['decision_time','asset','seed']);y=full[full.model.eq(b)].sort_values(['decision_time','asset','seed']);assert x[['decision_time','asset','seed']].values.tolist()==y[['decision_time','asset','seed']].values.tolist();diff=y[COLS].to_numpy()-x[COLS].to_numpy();d=x[['decision_time','asset','seed']].copy();d['loss_delta']=y.loss.to_numpy()-x.loss.to_numpy();d['median_abs_error_delta']=y.abs_error.to_numpy()-x.abs_error.to_numpy();d['sign_flip']=(np.sign(x.q50.to_numpy())!=np.sign(y.q50.to_numpy())).astype(int)
+            x, y = ordered[a], ordered[b]
+            if not indices[a].equals(indices[b]):
+                raise ValueError(f"Unmatched observation keys for {a} and {b} on {track}")
+            diff=y[COLS].to_numpy()-x[COLS].to_numpy();d=x[['decision_time','asset','seed']].copy();d['loss_delta']=y.loss.to_numpy()-x.loss.to_numpy();d['median_abs_error_delta']=y.abs_error.to_numpy()-x.abs_error.to_numpy();d['sign_flip']=(np.sign(x.q50.to_numpy())!=np.sign(y.q50.to_numpy())).astype(int)
             pairs.append({'track':track,'a':a,'b':b,'median_sign_flip_fraction':float(d.sign_flip.mean()),'mean_quantile_abs_disagreement_native':np.abs(diff).mean(0).tolist(),'mean_quantile_abs_disagreement_normalized':(np.abs(diff)/x.scale.to_numpy()[:,None]).mean(0).tolist(),'loss_delta_b_minus_a':float(d.loss_delta.mean()),'mean_abs_median_error_change':float(d.median_abs_error_delta.mean()),'uncertainty':bootstrap_dates(d,['loss_delta','sign_flip']),'rows':len(d),'dates':52})
             for (dt,seed),h in x.groupby(['decision_time','seed']):
                 z=y[(y.decision_time==dt)&(y.seed==seed)];ranks.append({'track':track,'a':a,'b':b,'decision_time':dt,'seed':seed,'asset_count':8,**rank_compare(h,z)})
