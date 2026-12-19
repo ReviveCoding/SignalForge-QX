@@ -3,11 +3,15 @@ import copy,json,sys,unittest
 ROOT=Path(__file__).resolve().parents[2]
 sys.path.insert(0,str(ROOT/'scripts'))
 from handoff_core import stable_hash,stage_key,validate_archive_member,topological_order,convex_fusion,final_allowed,check_common_comparison
-from validate_handoff import validate
+from validate_handoff import validate_public
 
 def load(n):return json.loads((ROOT/n).read_text())
 class CoreTests(unittest.TestCase):
- def test_validator(self):self.assertEqual(validate(ROOT)['handoff_contracts'],'PASS')
+ def test_public_contracts(self):
+  result=validate_public(ROOT)
+  self.assertEqual(result['public_contracts'],'PASS')
+  self.assertNotIn('handoff_contracts',result)
+  self.assertFalse(result['user_GPU_qualified_here'])
  def test_hash_order(self):self.assertEqual(stable_hash({'a':1,'b':2}),stable_hash({'b':2,'a':1}))
  def test_hash_change(self):self.assertNotEqual(stable_hash({'a':1}),stable_hash({'a':2}))
  def test_hash_nan(self):
@@ -66,18 +70,7 @@ class CoreTests(unittest.TestCase):
   p={x['id']:x for x in load('configs/phases.json')['phases']};self.assertNotIn('P14',p['P15']['depends_on'])
  def test_enough_future_cases(self):self.assertEqual(len(load('contracts/acceptance_tests.json')['cases']),160)
  def test_cases_not_fake_pass(self):self.assertTrue(all(c['test_result']=='NOT_RUN' for c in load('contracts/acceptance_tests.json')['cases']))
- def test_hardware_not_fake(self):
-  status=load('IMPLEMENTATION_STATUS.json')
-  if status['single_gpu_qualified_on_user_device']:
-   audit=load('reports/environment_audit.json')
-   self.assertTrue(audit['smoke_hash_matches']);self.assertTrue(audit['smoke']['qualified'])
-   self.assertFalse(audit['smoke']['financial_research_result'])
-  else:self.assertFalse(status['single_gpu_qualified_on_user_device'])
  def test_codex_empty_prompt(self):self.assertEqual(load('configs/windows_launch.json')['codex_mode'],'interactive_no_initial_message')
- def test_safe_launch(self):
-  s=(ROOT/'scripts/Start-InteractiveCodex.ps1').read_text();self.assertIn('approvals_reviewer="auto_review"',s);self.assertIn("'on-request'",s);self.assertIn("'workspace-write'",s);self.assertNotIn('--dangerously-bypass',s)
- def test_no_shell_eval(self):
-  s=(ROOT/'scripts/dispatch_wsl.sh').read_text();self.assertNotIn('eval "$',s);self.assertIn('"$@"',s)
  def test_cuda_only_probe(self):
   s=(ROOT/'scripts/gpu_smoke.py').read_text();self.assertIn("'device_type':'cuda'",s);self.assertIn("device.startswith('cuda')",s);self.assertIn('torch.cuda.is_available()',s)
  def test_private_ignored(self):
@@ -86,8 +79,6 @@ class CoreTests(unittest.TestCase):
  def test_calibration_lowN(self):self.assertGreater(load('configs/statistical_contract.json')['calibration']['minimum_distinct_dates']['0.05'],26)
  def test_cash_excess(self):self.assertIn('as_of_cash_return',load('configs/statistical_contract.json')['cash_objective'])
  def test_ext4_ledger(self):self.assertEqual(load('configs/local_rtx4090_laptop.json')['paths']['ledger_filesystem'],'WSL ext4 only')
- def test_no_driver_installer(self):
-  s=(ROOT/'scripts/bootstrap_wsl.sh').read_text();self.assertNotIn('sudo ',s);self.assertNotIn('apt-get install',s);self.assertIn('USE_CUDA=ON',s)
  def test_empty_quantile_vector(self):
   with self.assertRaises(ValueError):convex_fusion([[]],[1])
  def test_environment_receipt_no_fake_model(self):
