@@ -25,3 +25,9 @@ This repository is a **public research engineering snapshot** of SignalForge-QX 
 Private/downloaded vendor historical data, unredacted user account paths, credentials, internal run ledgers, checkpoint binaries, exact raw prediction/target panels, private artifact caches, and all Codex/LLM prompts. Public source files containing a local machine username were copied with a generic **USERNAME** placeholder, meaning this source snapshot is **not byte-identical** to the internally executed, hashed code.
 
 The published technical reports and aggregate CSVs provide traceable descriptive results, not a standalone fully reproducible research dataset. Some source data may require licensing and time-version authentication. No open-source license grant accompanies this repository.
+
+## Handoff checks
+
+Run `python scripts/validate_handoff.py --public` and `python -m pytest -q tests/handoff/test_contracts.py` from this checkout. The public check validates the phase graph, experiment catalog, acceptance cases and declared compute policy. It cannot qualify a host or certify the original handoff.
+
+The internal bundle also includes Windows launchers, WSL setup, host receipts and recovery monitors. With those files available, run `python scripts/validate_handoff.py` and `python -m pytest -q internal_tests/host`. The full check fails if required bundle files are absent.

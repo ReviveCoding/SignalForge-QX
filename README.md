@@ -97,3 +97,5 @@ The public research tag `v3.8.1-research` and Python package version `3.0.0.dev1
 No open-source license grant is included in this public snapshot. Contact the repository owner for reuse rights.
 
 **Release line:** v3.8.1-research is a **pre-release research engineering milestone**, not an independently validated investment or trading system.
+
+See [handoff checks](docs/PUBLICATION_BOUNDARY.md#handoff-checks) for the public contract tests and the separate Windows host requirements.
